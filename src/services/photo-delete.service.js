@@ -66,8 +66,12 @@ export async function deleteDefectPhoto(dataId, photoType, user) {
       return null;
     }
     photoPath = photo.rows[0].path;
+    const statusUpdate =
+      photoType === "perbaikan"
+        ? `status = CASE WHEN photo_progress IS NOT NULL THEN 'On Process' ELSE 'Open' END`
+        : `status = CASE WHEN photo_perbaikan IS NOT NULL THEN 'Close' ELSE 'Open' END`;
     await client.query(
-      `UPDATE public.table_data SET ${field} = NULL WHERE data_id = $1`,
+      `UPDATE public.table_data SET ${field} = NULL, ${statusUpdate} WHERE data_id = $1`,
       [dataId],
     );
     await client.query(`DELETE FROM public.${table} WHERE id = $1`, [photoId]);
