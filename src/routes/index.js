@@ -6,6 +6,7 @@ import healthRoutes from "./health.routes.js";
 import uploadRoutes from "./upload.routes.js";
 import authRoutes from "./auth.routes.js";
 import approvalRoutes from "./approval.routes.js";
+import photoDeleteRoutes from "./photo-delete.routes.js";
 
 const router = Router();
 
@@ -16,6 +17,7 @@ router.use("/api/health", healthRoutes);
 router.use("/api/dashboard", dashboardRoutes);
 router.use("/api/defects", defectRoutes);
 router.use("/api/approved", approvalRoutes);
+router.use("/api/photos", photoDeleteRoutes);
 router.use("/uploads", uploadRoutes);
 
 export default router;
