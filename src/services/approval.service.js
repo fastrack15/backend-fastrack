@@ -37,7 +37,7 @@ export async function approvePhoto(approvedId, user) {
     }
 
     const inserted = await client.query(
-      `INSERT INTO public.table_perbaikan (nama, path, file_unique, created_at)
+      `INSERT INTO public.table_perbaikan (nama, path, file_unique_id, created_at)
        VALUES ($1, $2, $3, COALESCE($4, NOW()))
        RETURNING id, nama, path, file_unique, created_at`,
       [pending.nama, pending.path, pending.file_unique, pending.created_at],
