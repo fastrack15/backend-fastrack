@@ -24,7 +24,7 @@ services:
       UPLOADS_DIR: /opt/n8n/uploads
 
     volumes:
-      - /opt/n8n/uploads:/opt/n8n/uploads:ro
+      - /opt/n8n/uploads:/opt/n8n/uploads
 
     ports:
       - "3001:3000"
