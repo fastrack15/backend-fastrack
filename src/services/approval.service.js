@@ -45,7 +45,8 @@ export async function approvePhoto(approvedId, user) {
 
     await client.query(
       `UPDATE public.table_data
-       SET photo_perbaikan = $1
+       SET photo_perbaikan = $1,
+       status = 'Close'
        WHERE data_id = $2`,
       [inserted.rows[0].id, pending.id_data],
     );
