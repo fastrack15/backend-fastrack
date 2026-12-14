@@ -205,6 +205,54 @@ export async function permanentlyDeleteDefect(dataId) {
   };
 }
 
+/**
+ * Hapus permanen seluruh data yang masih berada di daftar Restore.
+ * Setiap data memakai transaksi dan mekanisme penghapusan foto yang sama
+ * dengan permanentlyDeleteDefect(), sehingga kegagalan satu data tidak
+ * menghentikan penghapusan data lainnya.
+ */
+export async function permanentlyDeleteAllDeletedDefects() {
+  const targets = await pool.query(
+    `SELECT data_id
+     FROM public.table_data
+     WHERE delete_data = 1
+     ORDER BY data_id ASC`,
+  );
+
+  const result = {
+    total: targets.rows.length,
+    deleted_count: 0,
+    skipped_count: 0,
+    failed_count: 0,
+    failed: [],
+  };
+
+  for (const row of targets.rows) {
+    const dataId = row.data_id;
+
+    try {
+      const deleted = await permanentlyDeleteDefect(dataId);
+
+      if (deleted) {
+        result.deleted_count += 1;
+      } else {
+        // Data mungkin sudah dipulihkan/dihapus oleh proses lain setelah
+        // daftar target diambil.
+        result.skipped_count += 1;
+      }
+    } catch (error) {
+      result.failed_count += 1;
+      result.failed.push({
+        data_id: dataId,
+        message: error.message || "Gagal menghapus data.",
+      });
+      console.error(`Gagal menghapus permanen data ${dataId}:`, error);
+    }
+  }
+
+  return result;
+}
+
 export async function createUser({ username, fullname, password, role, ruas }) {
   const normalizedRuas = normalizeRuasInput(ruas);
   const storedRuas = normalizedRuas.length

@@ -4,6 +4,7 @@ import {
   deleteEvent as removeEvent,
   getDeletedDefects,
   permanentlyDeleteDefect,
+  permanentlyDeleteAllDeletedDefects,
   getEvents,
   getRuasOptions,
   restoreDefect,
@@ -13,21 +14,18 @@ import {
   updateEvent as editEvent,
 } from "../services/admin.service.js";
 
+const cleanString = (value) => (typeof value === "string" ? value.trim() : "");
+
 const fail = (res, status, message) =>
   res.status(status).json({ success: false, message });
-
-const cleanString = (value) => (typeof value === "string" ? value.trim() : "");
 
 export async function listDeletedDefects(req, res) {
   try {
     const rows = await getDeletedDefects();
-    return res.json({
-      success: true,
-      data: rows,
-    });
+    return res.json({ success: true, data: rows });
   } catch (error) {
     console.error("Gagal mengambil data restore:", error);
-    return fail(res, 500, "Gagal mengambil data yang dihapus.");
+    return fail(res, 500, "Gagal mengambil daftar data restore.");
   }
 }
 
@@ -37,10 +35,8 @@ export async function restoreDeletedDefect(req, res) {
 
   try {
     const row = await restoreDefect(dataId);
-    if (!row) {
+    if (!row)
       return fail(res, 404, "Data tidak ditemukan atau sudah dipulihkan.");
-    }
-
     return res.json({
       success: true,
       message: "Data berhasil dipulihkan.",
@@ -49,6 +45,24 @@ export async function restoreDeletedDefect(req, res) {
   } catch (error) {
     console.error("Gagal memulihkan data:", error);
     return fail(res, 500, "Gagal memulihkan data.");
+  }
+}
+
+export async function permanentlyDeleteAllDeletedDefectsController(req, res) {
+  try {
+    const result = await permanentlyDeleteAllDeletedDefects();
+
+    return res.json({
+      success: true,
+      message:
+        result.failed_count === 0
+          ? "Seluruh data restore berhasil diproses."
+          : "Penghapusan selesai dengan beberapa data yang gagal.",
+      data: result,
+    });
+  } catch (error) {
+    console.error("Gagal menghapus seluruh data restore:", error);
+    return fail(res, 500, "Gagal memproses penghapusan seluruh data restore.");
   }
 }
 
