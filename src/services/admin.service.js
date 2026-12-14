@@ -143,7 +143,7 @@ export async function permanentlyDeleteDefect(dataId) {
     );
 
     photoFiles = [
-      ...defectPhoto.rows.map((row) => ({ path: row.path, folder: "defect" })),
+      ...defectPhoto.rows.map((row) => ({ path: row.path, folder: "defects" })),
       ...progressPhoto.rows.map((row) => ({
         path: row.path,
         folder: "progress",
