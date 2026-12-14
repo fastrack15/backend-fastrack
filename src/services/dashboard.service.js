@@ -1,7 +1,17 @@
 import pool from "../config/db.js";
 
 export async function getAllDefects(user) {
-  const hasAllRuasAccess = user?.role === "superadmin";
+  const role = String(user?.role ?? "")
+    .trim()
+    .toLowerCase();
+  const username = String(user?.username ?? "")
+    .trim()
+    .toLowerCase();
+
+  // Akun guest tetap ber-role user, tetapi mendapat akses baca seluruh ruas.
+  const hasAllRuasReadAccess =
+    role === "superadmin" || (role === "user" && username === "guest");
+
   const userRuas = Array.isArray(user?.ruas) ? user.ruas : [];
 
   const result = await pool.query(
@@ -31,7 +41,7 @@ export async function getAllDefects(user) {
     LEFT JOIN public.table_approved AS app ON app.id_data = da.data_id
     WHERE da.delete_data = 0
       AND ($1::boolean = TRUE OR eve.ruas = ANY($2::text[]))`,
-    [hasAllRuasAccess, userRuas],
+    [hasAllRuasReadAccess, userRuas],
   );
 
   return result.rows;
