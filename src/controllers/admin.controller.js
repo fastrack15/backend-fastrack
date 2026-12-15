@@ -66,6 +66,35 @@ export async function permanentlyDeleteAllDeletedDefectsController(req, res) {
   }
 }
 
+const ALLOWED_USER_PAGES = new Set(["defect list"]);
+
+function normalizeRequestedPages(value) {
+  let pages = value;
+  if (typeof pages === "string") {
+    try {
+      pages = JSON.parse(pages);
+    } catch {
+      pages = [pages];
+    }
+  }
+  if (pages === undefined || pages === null) pages = [];
+  if (!Array.isArray(pages))
+    return { error: "Format pages harus berupa array." };
+  if (pages.some((page) => typeof page !== "string")) {
+    return { error: "Setiap halaman harus berupa teks." };
+  }
+  const normalized = [
+    ...new Set(pages.map((page) => page.trim().toLowerCase()).filter(Boolean)),
+  ];
+  const invalid = normalized.filter((page) => !ALLOWED_USER_PAGES.has(page));
+  if (invalid.length) {
+    return {
+      error: `Halaman tidak tersedia untuk role ini: ${invalid.join(", ")}.`,
+    };
+  }
+  return { value: normalized };
+}
+
 export async function createAdminUser(req, res) {
   const username = cleanString(req.body?.username);
   const fullname = cleanString(req.body?.fullname);
@@ -101,6 +130,9 @@ export async function createAdminUser(req, res) {
     return fail(res, 400, "Pilih minimal satu ruas yang valid.");
   }
 
+  const pages = normalizeRequestedPages(req.body?.pages);
+  if (pages.error) return fail(res, 400, pages.error);
+
   try {
     const user = await insertUser({
       username,
@@ -108,6 +140,7 @@ export async function createAdminUser(req, res) {
       password,
       role,
       ruas,
+      pages: pages.value,
     });
 
     return res.status(201).json({
@@ -205,6 +238,9 @@ export async function updateAdminUser(req, res) {
 
   const payload = validateUserPayload(req.body);
   if (payload.error) return fail(res, 400, payload.error);
+  const pages = normalizeRequestedPages(req.body?.pages);
+  if (pages.error) return fail(res, 400, pages.error);
+  payload.pages = pages.value;
 
   try {
     const user = await editUser(userId, payload);

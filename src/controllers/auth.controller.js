@@ -15,6 +15,26 @@ const normalizeRuas = (ruas) => {
   return typeof ruas === "string" && ruas.trim() ? [ruas.trim()] : [];
 };
 
+const normalizePages = (pages) => {
+  if (!pages) return [];
+  try {
+    const parsed = Array.isArray(pages) ? pages : JSON.parse(pages);
+    if (Array.isArray(parsed)) {
+      return [
+        ...new Set(
+          parsed
+            .filter((item) => typeof item === "string")
+            .map((item) => item.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      ];
+    }
+  } catch {
+    // Data pages yang tidak valid dianggap default: semua halaman yang diizinkan role.
+  }
+  return [];
+};
+
 export const login = async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -31,7 +51,7 @@ export const login = async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, username, fullname, password, role, ruas
+      `SELECT id, username, fullname, password, role, ruas, pages
        FROM table_user
        WHERE username = $1
        LIMIT 1`,
@@ -56,12 +76,14 @@ export const login = async (req, res) => {
     }
 
     const userRuas = normalizeRuas(user.ruas);
+    const userPages = normalizePages(user.pages);
     const token = jwt.sign(
       {
         sub: user.id,
         username: user.username,
         role: user.role,
         ruas: userRuas,
+        pages: userPages,
       },
       env.jwtSecret,
       {
@@ -79,6 +101,7 @@ export const login = async (req, res) => {
         fullname: user.fullname,
         role: user.role,
         ruas: userRuas,
+        pages: userPages,
       },
     });
   } catch (error) {

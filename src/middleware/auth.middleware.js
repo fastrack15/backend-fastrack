@@ -15,6 +15,22 @@ const normalizeRuas = (ruas) => {
   return typeof ruas === "string" && ruas.trim() ? [ruas.trim()] : [];
 };
 
+const normalizePages = (pages) => {
+  if (Array.isArray(pages))
+    return pages
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
+  if (!pages) return [];
+  try {
+    const parsed = JSON.parse(pages);
+    if (Array.isArray(parsed)) return normalizePages(parsed);
+  } catch {
+    // Token lama atau nilai kosong: default semua halaman sesuai role.
+  }
+  return [];
+};
+
 export const authenticate = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -31,6 +47,7 @@ export const authenticate = (req, res, next) => {
       username: decoded.username,
       role: decoded.role,
       ruas: normalizeRuas(decoded.ruas),
+      pages: normalizePages(decoded.pages),
     };
     next();
   } catch (error) {
@@ -39,6 +56,29 @@ export const authenticate = (req, res, next) => {
       message: "Token tidak valid atau sudah kedaluwarsa",
     });
   }
+};
+
+// Middleware cek hak akses halaman berdasarkan claim pages pada token.
+// Array kosong berarti semua halaman yang diizinkan oleh role. Superadmin selalu lolos.
+export const authorizePages = (...requiredPages) => {
+  return (req, res, next) => {
+    if (String(req.user?.role ?? "").toLowerCase() === "superadmin")
+      return next();
+    const allowedPages = normalizePages(req.user?.pages);
+    const hasAllPages = allowedPages.length === 0;
+    const permitted =
+      hasAllPages ||
+      requiredPages.some((page) =>
+        allowedPages.includes(String(page).toLowerCase()),
+      );
+    if (!permitted) {
+      return res.status(403).json({
+        success: false,
+        message: "Anda tidak memiliki akses ke halaman ini.",
+      });
+    }
+    next();
+  };
 };
 
 // Middleware cek role
