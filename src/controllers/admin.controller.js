@@ -66,7 +66,7 @@ export async function permanentlyDeleteAllDeletedDefectsController(req, res) {
   }
 }
 
-const ALLOWED_USER_PAGES = new Set(["defect list"]);
+const ALLOWED_USER_PAGES = new Set(["defect list", "issue"]);
 
 function normalizeRequestedPages(value) {
   let pages = value;

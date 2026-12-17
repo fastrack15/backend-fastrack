@@ -8,6 +8,7 @@ import authRoutes from "./auth.routes.js";
 import approvalRoutes from "./approval.routes.js";
 import photoDeleteRoutes from "./photo-delete.routes.js";
 import adminRoutes from "./admin.routes.js";
+import issueRoutes from "./issue.routes.js";
 
 const router = Router();
 
@@ -21,5 +22,6 @@ router.use("/api/approved", approvalRoutes);
 router.use("/api/photos", photoDeleteRoutes);
 router.use("/uploads", uploadRoutes);
 router.use("/api/admin", adminRoutes);
+router.use("/api/issues", issueRoutes);
 
 export default router;
