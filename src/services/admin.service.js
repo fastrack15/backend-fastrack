@@ -20,7 +20,7 @@ const normalizeRuasInput = (ruas) => {
 const serializeRuas = (ruas) =>
   ruas.length === 1 ? ruas[0] : JSON.stringify(ruas);
 
-const ALLOWED_USER_PAGES = new Set(["defect list"]);
+const ALLOWED_USER_PAGES = new Set(["defect list", "issue"]);
 
 function normalizePagesInput(pages) {
   let values = pages;
