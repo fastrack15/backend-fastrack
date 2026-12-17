@@ -14,6 +14,42 @@ import {
   updateEvent as editEvent,
 } from "../services/admin.service.js";
 
+function normalizeIssueContractInput(value) {
+  let contracts = value;
+
+  if (typeof contracts === "string") {
+    try {
+      contracts = JSON.parse(contracts);
+    } catch {
+      return { error: "Format hak akses kontrak tidak valid." };
+    }
+  }
+
+  if (contracts === undefined || contracts === null) {
+    contracts = [];
+  }
+
+  if (!Array.isArray(contracts)) {
+    return { error: "Hak akses kontrak harus berupa array." };
+  }
+
+  const normalized = [];
+
+  for (const id of contracts) {
+    const contractId = Number(id);
+
+    if (!Number.isSafeInteger(contractId) || contractId <= 0) {
+      return { error: "ID kontrak tidak valid." };
+    }
+
+    normalized.push(contractId);
+  }
+
+  return {
+    value: [...new Set(normalized)],
+  };
+}
+
 const cleanString = (value) => (typeof value === "string" ? value.trim() : "");
 
 const fail = (res, status, message) =>
@@ -136,8 +172,11 @@ export async function createAdminUser(req, res) {
   }
 
   const pages = normalizeRequestedPages(req.body?.pages);
+
   if (pages.error) return fail(res, 400, pages.error);
+
   const issueContracts = normalizeIssueContractInput(req.body?.issue_contracts);
+
   if (issueContracts.error) return fail(res, 400, issueContracts.error);
 
   try {
