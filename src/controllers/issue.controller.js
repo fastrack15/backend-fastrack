@@ -3,22 +3,18 @@ import {
   deleteIssue as removeIssue,
   getIssueHistory,
   listIssues,
+  listRuases,
+  listContracts,
   updateIssue as saveIssueVersion,
 } from "../services/issue.service.js";
 
 const fail = (res, status, message) =>
   res.status(status).json({ success: false, message });
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
-const isGuest = (user) =>
-  String(user?.username ?? "")
-    .trim()
-    .toLowerCase() === "guest";
 
 function validatePayload(body) {
   const payload = {};
   const fields = [
-    "ruas",
-    "seksi_kontrak",
     "lokasi_sta",
     "kriteria",
     "kategori",
@@ -31,6 +27,14 @@ function validatePayload(body) {
     "target_selesai",
     "status",
   ];
+  for (const field of ["ruas_id", "kontrak_id"]) {
+    const value = body?.[field];
+    if (value === undefined || value === null || value === "")
+      payload[field] = null;
+    else if (!Number.isSafeInteger(Number(value)) || Number(value) <= 0)
+      return { error: `Format ${field} tidak valid.` };
+    else payload[field] = Number(value);
+  }
   for (const field of fields) {
     const value = body?.[field];
     if (value !== undefined && value !== null && typeof value !== "string") {
@@ -46,6 +50,27 @@ function validatePayload(body) {
   return { payload };
 }
 
+export async function listRuasRows(req, res) {
+  try {
+    res.json({ success: true, data: await listRuases() });
+  } catch (error) {
+    console.error("Gagal mengambil Ruas:", error);
+    fail(res, 500, "Gagal mengambil data Ruas.");
+  }
+}
+
+export async function listKontrakRows(req, res) {
+  const ruasId = Number(req.query.ruas_id);
+  if (!Number.isSafeInteger(ruasId) || ruasId <= 0)
+    return fail(res, 400, "ruas_id tidak valid.");
+  try {
+    res.json({ success: true, data: await listContracts(ruasId) });
+  } catch (error) {
+    console.error("Gagal mengambil Kontrak:", error);
+    fail(res, 500, "Gagal mengambil data Kontrak.");
+  }
+}
+
 export async function listIssueRows(req, res) {
   try {
     const rows = await listIssues();
@@ -57,12 +82,6 @@ export async function listIssueRows(req, res) {
 }
 
 export async function createIssueRow(req, res) {
-  if (isGuest(req.user))
-    return fail(
-      res,
-      403,
-      "Akun guest hanya memiliki akses untuk melihat Issue.",
-    );
   const { payload, error } = validatePayload(req.body);
   if (error) return fail(res, 400, error);
   try {
@@ -79,12 +98,6 @@ export async function createIssueRow(req, res) {
 }
 
 export async function updateIssueRow(req, res) {
-  if (isGuest(req.user))
-    return fail(
-      res,
-      403,
-      "Akun guest hanya memiliki akses untuk melihat Issue.",
-    );
   const issueKey = clean(req.params.issueKey);
   if (!/^[0-9a-f-]{36}$/i.test(issueKey))
     return fail(res, 400, "Issue key tidak valid.");
