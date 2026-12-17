@@ -123,11 +123,16 @@ export async function createAdminUser(req, res) {
       ? [ruasInput]
       : [];
 
+  const isGuestAccount = username.toLowerCase() === "guest" && role === "user";
   if (
-    ruas.length === 0 ||
+    (!isGuestAccount && ruas.length === 0) ||
     ruas.some((item) => typeof item !== "string" || !item.trim())
   ) {
-    return fail(res, 400, "Pilih minimal satu ruas yang valid.");
+    return fail(
+      res,
+      400,
+      "Pilih minimal satu ruas yang valid. Akun guest boleh tanpa ruas.",
+    );
   }
 
   const pages = normalizeRequestedPages(req.body?.pages);
@@ -223,11 +228,14 @@ const validateUserPayload = (body, { requirePassword = false } = {}) => {
   if (password && password.length < 8) {
     return { error: "Password minimal 8 karakter." };
   }
+  const isGuestAccount = username.toLowerCase() === "guest" && role === "user";
   if (
-    !ruas.length ||
+    (!isGuestAccount && !ruas.length) ||
     ruas.some((item) => typeof item !== "string" || !item.trim())
   ) {
-    return { error: "Pilih minimal satu ruas yang valid." };
+    return {
+      error: "Pilih minimal satu ruas yang valid. Akun guest boleh tanpa ruas.",
+    };
   }
   return { username, fullname, password, role, ruas };
 };

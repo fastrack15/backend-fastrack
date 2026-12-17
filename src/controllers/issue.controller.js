@@ -9,6 +9,10 @@ import {
 const fail = (res, status, message) =>
   res.status(status).json({ success: false, message });
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
+const isGuest = (user) =>
+  String(user?.username ?? "")
+    .trim()
+    .toLowerCase() === "guest";
 
 function validatePayload(body) {
   const payload = {};
@@ -53,6 +57,12 @@ export async function listIssueRows(req, res) {
 }
 
 export async function createIssueRow(req, res) {
+  if (isGuest(req.user))
+    return fail(
+      res,
+      403,
+      "Akun guest hanya memiliki akses untuk melihat Issue.",
+    );
   const { payload, error } = validatePayload(req.body);
   if (error) return fail(res, 400, error);
   try {
@@ -69,6 +79,12 @@ export async function createIssueRow(req, res) {
 }
 
 export async function updateIssueRow(req, res) {
+  if (isGuest(req.user))
+    return fail(
+      res,
+      403,
+      "Akun guest hanya memiliki akses untuk melihat Issue.",
+    );
   const issueKey = clean(req.params.issueKey);
   if (!/^[0-9a-f-]{36}$/i.test(issueKey))
     return fail(res, 400, "Issue key tidak valid.");
