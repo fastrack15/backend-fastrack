@@ -137,6 +137,8 @@ export async function createAdminUser(req, res) {
 
   const pages = normalizeRequestedPages(req.body?.pages);
   if (pages.error) return fail(res, 400, pages.error);
+  const issueContracts = normalizeIssueContractInput(req.body?.issue_contracts);
+  if (issueContracts.error) return fail(res, 400, issueContracts.error);
 
   try {
     const user = await insertUser({
@@ -146,6 +148,7 @@ export async function createAdminUser(req, res) {
       role,
       ruas,
       pages: pages.value,
+      issue_contracts: issueContracts.value,
     });
 
     return res.status(201).json({
@@ -249,6 +252,7 @@ export async function updateAdminUser(req, res) {
   const pages = normalizeRequestedPages(req.body?.pages);
   if (pages.error) return fail(res, 400, pages.error);
   payload.pages = pages.value;
+  payload.issue_contracts = req.body?.issue_contracts ?? [];
 
   try {
     const user = await editUser(userId, payload);

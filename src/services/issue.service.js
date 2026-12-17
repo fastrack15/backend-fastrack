@@ -53,25 +53,100 @@ async function fetchIssueById(db, id) {
   return result.rows[0];
 }
 
-export async function listRuases() {
+export async function getUserIssueAccess(userId, role) {
+  if (String(role).toLowerCase() === "superadmin") {
+    const all = await pool.query(`
+      SELECT k.id, k.nama, k.ruas AS ruas_id, r.nama AS ruas, r.inisial
+      FROM public.table_kontrak k
+      LEFT JOIN public.table_ruas r ON r.id = k.ruas
+      ORDER BY r.nama, k.nama
+    `);
+    return { all: true, contracts: all.rows };
+  }
   const result = await pool.query(
-    `SELECT id, nama, inisial FROM public.table_ruas ORDER BY nama`,
+    `SELECT issue_contracts FROM public.table_user WHERE id = $1`,
+    [userId],
+  );
+  let ids = result.rows[0]?.issue_contracts ?? [];
+  if (ids === "ALL") {
+    const all = await pool.query(`
+      SELECT k.id, k.nama, k.ruas AS ruas_id, r.nama AS ruas, r.inisial
+      FROM public.table_kontrak k
+      LEFT JOIN public.table_ruas r ON r.id = k.ruas
+      ORDER BY r.nama, k.nama
+    `);
+    return { all: true, contracts: all.rows };
+  }
+  if (typeof ids === "string") {
+    try {
+      ids = JSON.parse(ids);
+    } catch {
+      ids = [];
+    }
+  }
+  if (!Array.isArray(ids)) ids = [];
+  ids = [
+    ...new Set(
+      ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+  if (!ids.length) return { all: false, contracts: [] };
+  const contracts = await pool.query(
+    `
+    SELECT k.id, k.nama, k.ruas AS ruas_id, r.nama AS ruas, r.inisial
+    FROM public.table_kontrak k
+    LEFT JOIN public.table_ruas r ON r.id = k.ruas
+    WHERE k.id = ANY($1::bigint[])
+    ORDER BY r.nama, k.nama
+  `,
+    [ids],
+  );
+  return { all: false, contracts: contracts.rows };
+}
+
+export async function listRuases(allowedContractIds = null) {
+  const params = [];
+  let where = "";
+  if (Array.isArray(allowedContractIds)) {
+    params.push(allowedContractIds);
+    where = "WHERE k.id = ANY($1::bigint[])";
+  }
+  const result = await pool.query(
+    `
+    SELECT DISTINCT r.id, r.nama, r.inisial
+    FROM public.table_ruas r
+    ${where ? `JOIN public.table_kontrak k ON k.ruas = r.id ${where}` : ""}
+    ${where ? "" : ""}
+    ORDER BY r.nama
+  `,
+    params,
   );
   return result.rows;
 }
-export async function listContracts(ruasId) {
+export async function listContracts(ruasId, allowedContractIds = null) {
+  const params = [ruasId];
+  let accessFilter = "";
+  if (Array.isArray(allowedContractIds)) {
+    params.push(allowedContractIds);
+    accessFilter = "AND id = ANY($2::bigint[])";
+  }
   const result = await pool.query(
-    `
-    SELECT id, nama, ruas FROM public.table_kontrak
-    WHERE ruas = $1 ORDER BY nama
-  `,
-    [ruasId],
+    `SELECT id, nama, ruas FROM public.table_kontrak
+     WHERE ruas = $1 ${accessFilter} ORDER BY nama`,
+    params,
   );
   return result.rows;
 }
 
-export async function listIssues() {
-  const result = await pool.query(`
+export async function listIssues(allowedContractIds = null) {
+  const params = [];
+  let accessFilter = "";
+  if (Array.isArray(allowedContractIds)) {
+    params.push(allowedContractIds);
+    accessFilter = "WHERE i.kontrak_id = ANY($1::bigint[])";
+  }
+  const result = await pool.query(
+    `
     WITH latest AS (
       SELECT DISTINCT ON (issue_key) *
       FROM public.table_issue
@@ -81,10 +156,30 @@ export async function listIssues() {
     FROM latest i
     LEFT JOIN public.table_ruas r ON r.id = i.ruas_id
     LEFT JOIN public.table_kontrak k ON k.id = i.kontrak_id
-  `);
+    ${accessFilter}
+  `,
+    params,
+  );
   return result.rows.sort(
     (a, b) => new Date(b.updated_at) - new Date(a.updated_at),
   );
+}
+
+export async function getContractRuasId(contractId) {
+  const result = await pool.query(
+    `SELECT ruas FROM public.table_kontrak WHERE id = $1`,
+    [contractId],
+  );
+  return result.rows[0]?.ruas ?? null;
+}
+
+export async function getIssueContractId(issueKey) {
+  const result = await pool.query(
+    `SELECT kontrak_id FROM public.table_issue
+     WHERE issue_key = $1 ORDER BY version DESC LIMIT 1`,
+    [issueKey],
+  );
+  return result.rows[0]?.kontrak_id ?? null;
 }
 
 export async function createIssue(body, user) {

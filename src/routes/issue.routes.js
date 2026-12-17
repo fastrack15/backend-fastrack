@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createIssueRow,
+  getIssueAccess,
   deleteIssueRow,
   listIssueHistory,
   listIssueRows,
@@ -17,6 +18,7 @@ import {
 const router = Router();
 router.use(authenticate, authorizePages("issue"));
 
+router.get("/access", getIssueAccess);
 router.get("/ruas", listRuasRows);
 router.get("/kontrak", listKontrakRows);
 router.get("/", listIssueRows);

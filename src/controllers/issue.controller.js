@@ -6,11 +6,33 @@ import {
   listRuases,
   listContracts,
   updateIssue as saveIssueVersion,
+  getUserIssueAccess,
+  getIssueContractId,
+  getContractRuasId,
 } from "../services/issue.service.js";
 
 const fail = (res, status, message) =>
   res.status(status).json({ success: false, message });
 const clean = (value) => (typeof value === "string" ? value.trim() : "");
+const issueAccess = (req) => getUserIssueAccess(req.user?.id, req.user?.role);
+const permitted = (access, contractId) =>
+  access.all ||
+  access.contracts.some((item) => String(item.id) === String(contractId));
+const allowedIds = (access) =>
+  access.all ? null : access.contracts.map((item) => Number(item.id));
+
+export async function getIssueAccess(req, res) {
+  try {
+    const access = await issueAccess(req);
+    return res.json({
+      success: true,
+      data: { all: access.all, contracts: access.contracts },
+    });
+  } catch (error) {
+    console.error("Gagal mengambil akses kontrak Issue:", error);
+    return fail(res, 500, "Gagal mengambil akses kontrak Issue.");
+  }
+}
 
 function validatePayload(body) {
   const payload = {};
@@ -52,7 +74,8 @@ function validatePayload(body) {
 
 export async function listRuasRows(req, res) {
   try {
-    res.json({ success: true, data: await listRuases() });
+    const access = await issueAccess(req);
+    res.json({ success: true, data: await listRuases(allowedIds(access)) });
   } catch (error) {
     console.error("Gagal mengambil Ruas:", error);
     fail(res, 500, "Gagal mengambil data Ruas.");
@@ -64,7 +87,11 @@ export async function listKontrakRows(req, res) {
   if (!Number.isSafeInteger(ruasId) || ruasId <= 0)
     return fail(res, 400, "ruas_id tidak valid.");
   try {
-    res.json({ success: true, data: await listContracts(ruasId) });
+    const access = await issueAccess(req);
+    res.json({
+      success: true,
+      data: await listContracts(ruasId, allowedIds(access)),
+    });
   } catch (error) {
     console.error("Gagal mengambil Kontrak:", error);
     fail(res, 500, "Gagal mengambil data Kontrak.");
@@ -73,7 +100,8 @@ export async function listKontrakRows(req, res) {
 
 export async function listIssueRows(req, res) {
   try {
-    const rows = await listIssues();
+    const access = await issueAccess(req);
+    const rows = await listIssues(allowedIds(access));
     res.json({ success: true, data: rows });
   } catch (error) {
     console.error("Gagal mengambil Issue:", error);
@@ -85,6 +113,19 @@ export async function createIssueRow(req, res) {
   const { payload, error } = validatePayload(req.body);
   if (error) return fail(res, 400, error);
   try {
+    const access = await issueAccess(req);
+    if (!permitted(access, payload.kontrak_id))
+      return fail(
+        res,
+        403,
+        "Kontrak Issue tidak termasuk dalam hak akses Anda.",
+      );
+    const contractRuasId = await getContractRuasId(payload.kontrak_id);
+    if (
+      contractRuasId == null ||
+      String(contractRuasId) !== String(payload.ruas_id)
+    )
+      return fail(res, 400, "Ruas tidak sesuai dengan kontrak yang dipilih.");
     const row = await insertIssue(payload, req.user);
     res.status(201).json({
       success: true,
@@ -104,6 +145,25 @@ export async function updateIssueRow(req, res) {
   const { payload, error } = validatePayload(req.body);
   if (error) return fail(res, 400, error);
   try {
+    const access = await issueAccess(req);
+    const currentContractId = await getIssueContractId(issueKey);
+    if (currentContractId == null)
+      return fail(res, 404, "Issue tidak ditemukan.");
+    if (
+      !permitted(access, currentContractId) ||
+      !permitted(access, payload.kontrak_id)
+    )
+      return fail(
+        res,
+        403,
+        "Issue atau kontrak tujuan tidak termasuk dalam hak akses Anda.",
+      );
+    const contractRuasId = await getContractRuasId(payload.kontrak_id);
+    if (
+      contractRuasId == null ||
+      String(contractRuasId) !== String(payload.ruas_id)
+    )
+      return fail(res, 400, "Ruas tidak sesuai dengan kontrak yang dipilih.");
     const result = await saveIssueVersion(issueKey, payload, req.user);
     if (result.notFound) return fail(res, 404, "Issue tidak ditemukan.");
     if (result.forbidden)
@@ -135,6 +195,11 @@ export async function listIssueHistory(req, res) {
   if (!/^[0-9a-f-]{36}$/i.test(issueKey))
     return fail(res, 400, "Issue key tidak valid.");
   try {
+    const access = await issueAccess(req);
+    const contractId = await getIssueContractId(issueKey);
+    if (contractId == null) return fail(res, 404, "Issue tidak ditemukan.");
+    if (!permitted(access, contractId))
+      return fail(res, 403, "Anda tidak memiliki akses ke riwayat Issue ini.");
     const rows = await getIssueHistory(issueKey);
     res.json({ success: true, data: rows });
   } catch (error) {

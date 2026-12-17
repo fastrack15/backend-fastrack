@@ -284,6 +284,23 @@ export async function permanentlyDeleteAllDeletedDefects() {
   return result;
 }
 
+function normalizeIssueContracts(value) {
+  let values = value;
+  if (typeof values === "string") {
+    try {
+      values = JSON.parse(values);
+    } catch {
+      values = [];
+    }
+  }
+  if (!Array.isArray(values)) values = [];
+  return [
+    ...new Set(
+      values.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+}
+
 export async function createUser({
   username,
   fullname,
@@ -291,12 +308,16 @@ export async function createUser({
   role,
   ruas,
   pages = [],
+  issue_contracts = [],
 }) {
   const normalizedRuas = normalizeRuasInput(ruas);
   const storedRuas = normalizedRuas.length
     ? serializeRuas(normalizedRuas)
     : null;
   const storedPages = serializePages(pages);
+  const storedIssueContracts = JSON.stringify(
+    normalizeIssueContracts(issue_contracts),
+  );
 
   const existing = await pool.query(
     `SELECT id FROM public.table_user WHERE LOWER(username) = LOWER($1) LIMIT 1`,
@@ -310,10 +331,18 @@ export async function createUser({
 
   const hashedPassword = await bcrypt.hash(password, 10);
   const result = await pool.query(
-    `INSERT INTO public.table_user (username, fullname, password, role, ruas, pages)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, username, fullname, role, ruas, pages, created_at`,
-    [username, fullname, hashedPassword, role, storedRuas, storedPages],
+    `INSERT INTO public.table_user (username, fullname, password, role, ruas, pages, issue_contracts)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, username, fullname, role, ruas, pages, issue_contracts, created_at`,
+    [
+      username,
+      fullname,
+      hashedPassword,
+      role,
+      storedRuas,
+      storedPages,
+      storedIssueContracts,
+    ],
   );
   return result.rows[0];
 }
@@ -330,7 +359,7 @@ export async function getRuasOptions() {
 export async function getUsers() {
   // Jangan pernah mengirim hash password ke frontend.
   const result = await pool.query(
-    `SELECT id, username, fullname, role, ruas, pages, created_at
+    `SELECT id, username, fullname, role, ruas, pages, issue_contracts, created_at
      FROM public.table_user ORDER BY id ASC`,
   );
   return result.rows;
@@ -338,13 +367,24 @@ export async function getUsers() {
 
 export async function updateUser(
   userId,
-  { username, fullname, password, role, ruas, pages = [] },
+  {
+    username,
+    fullname,
+    password,
+    role,
+    ruas,
+    pages = [],
+    issue_contracts = [],
+  },
 ) {
   const normalizedRuas = normalizeRuasInput(ruas);
   const storedRuas = normalizedRuas.length
     ? serializeRuas(normalizedRuas)
     : null;
   const storedPages = serializePages(pages);
+  const storedIssueContracts = JSON.stringify(
+    normalizeIssueContracts(issue_contracts),
+  );
 
   const target = await pool.query(
     `SELECT id, role FROM public.table_user WHERE id = $1`,
@@ -375,9 +415,9 @@ export async function updateUser(
     const hashedPassword = await bcrypt.hash(password, 10);
     result = await pool.query(
       `UPDATE public.table_user
-       SET username = $1, fullname = $2, password = $3, role = $4, ruas = $5, pages = $6
-       WHERE id = $7
-       RETURNING id, username, fullname, role, ruas, pages, created_at`,
+       SET username = $1, fullname = $2, password = $3, role = $4, ruas = $5, pages = $6, issue_contracts = $7
+       WHERE id = $8
+       RETURNING id, username, fullname, role, ruas, pages, issue_contracts, created_at`,
       [
         username,
         fullname,
@@ -385,16 +425,25 @@ export async function updateUser(
         role,
         storedRuas,
         storedPages,
+        storedIssueContracts,
         userId,
       ],
     );
   } else {
     result = await pool.query(
       `UPDATE public.table_user
-       SET username = $1, fullname = $2, role = $3, ruas = $4, pages = $5
-       WHERE id = $6
-       RETURNING id, username, fullname, role, ruas, pages, created_at`,
-      [username, fullname, role, storedRuas, storedPages, userId],
+       SET username = $1, fullname = $2, role = $3, ruas = $4, pages = $5, issue_contracts = $6
+       WHERE id = $7
+       RETURNING id, username, fullname, role, ruas, pages, issue_contracts, created_at`,
+      [
+        username,
+        fullname,
+        role,
+        storedRuas,
+        storedPages,
+        storedIssueContracts,
+        userId,
+      ],
     );
   }
   return result.rows[0] ?? null;
